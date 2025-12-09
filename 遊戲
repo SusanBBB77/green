@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聖誕消消樂 - Christmas Match 3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for Christmas theme */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            /* 深邃的夜藍色到深綠色漸變背景 */
+            background: linear-gradient(135deg, #0f1c30 0%, #1f4037 100%); 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+        }
+
+        /* --- Snow Effect CSS --- */
+        /* 雪花特效的容器，覆蓋整個螢幕 */
+        .snow-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* 讓點擊穿透雪花，不影響遊戲操作 */
+            z-index: 5; /* 調整為較低的值，讓遊戲容器 (z-index: 10) 位於上方 */
+            overflow: hidden;
+        }
+
+        .snow-container .snowflake {
+            /* 創建三層雪花效果 (近/中/遠) */
+            position: absolute;
+            width: 100vw;
+            height: 100vh;
+            top: 0;
+            left: 0;
+            /* 讓雪花從不同位置開始 */
+            background-repeat: repeat; 
+            background-position: 0% 0%; 
+            animation-name: snowfall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+        }
+
+        .snow-container .snowflake:nth-child(1) {
+            /* 第一層：最快、最大、最亮 */
+            animation-duration: 15s;
+            background-image: radial-gradient(white 1px, transparent 0);
+            background-size: 15px 15px;
+        }
+
+        .snow-container .snowflake:nth-child(2) {
+            /* 第二層：中等速度和大小 */
+            animation-duration: 25s;
+            background-image: radial-gradient(#ddd 0.5px, transparent 0);
+            background-size: 10px 10px;
+        }
+
+        .snow-container .snowflake:nth-child(3) {
+            /* 第三層：最慢、最小、最暗 */
+            animation-duration: 40s;
+            background-image: radial-gradient(#bbb 0.3px, transparent 0);
+            background-size: 7px 7px;
+        }
+
+        /* 定義雪花下落的動畫 */
+        @keyframes snowfall {
+            0% {
+                transform: translateY(-100%); /* 從頂部上方開始 */
+            }
+            100% {
+                transform: translateY(100vh); /* 下落到螢幕底部 */
+            }
+        }
+        /* --- End Snow Effect CSS --- */
+
+        .game-container {
+            /* 溫暖的雪白色背景 */
+            background-color: #fcfcfc;
+            border-radius: 18px;
+            padding: 25px;
+            /* 柔和的陰影與紅色光暈 */
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.4), 0 0 25px #b32134; 
+            max-width: 500px;
+            width: 95%;
+            text-align: center;
+            z-index: 10; /* Make sure the game is above the snow */
+        }
+
+        #gameGrid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            padding-bottom: 100%; 
+            position: relative;
+            /* 豐盛的森林綠網格背景 */
+            background-color: #124F18; 
+            border-radius: 10px;
+            /* 內部凹陷陰影 */
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.7);
+            /* 閃亮的聖誕紅邊框 */
+            border: 6px solid #B32134; 
+            margin-top: 15px;
+        }
+
+        .gem {
+            position: absolute; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px; 
+            cursor: pointer;
+            transition: transform 0.15s ease-out, box-shadow 0.15s;
+            border-radius: 6px;
+            /* 圖案陰影使其更立體 */
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5); 
+        }
+
+        .gem:hover {
+            opacity: 0.9;
+            transform: scale(1.05);
+        }
+
+        .selected {
+            /* 閃耀的金色邊框 */
+            border: 4px solid #FFD700; 
+            /* 外部發光效果 */
+            box-shadow: 0 0 15px #FFD700, inset 0 0 5px rgba(255, 255, 255, 0.8);
+            transform: scale(1.15);
+            z-index: 10;
+        }
+
+        .info-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 10px 0;
+            color: #124F18;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        
+        /* 標題顏色 */
+        .text-3xl {
+            color: #B32134;
+        }
+
+        .game-button {
+            padding: 10px 20px;
+            border-radius: 9999px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s, background-color 0.2s;
+            /* 較深的聖誕綠按鈕 */
+            background-color: #27ae60; 
+            color: #fff;
+            /* 較深的陰影，營造 3D 效果 */
+            box-shadow: 0 5px #1e8449; 
+            border: none;
+            margin-top: 20px;
+        }
+
+        .game-button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px #1e8449;
+        }
+
+        .message {
+            color: #B32134;
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            min-height: 20px;
+        }
+        
+        /* Level selection buttons styling */
+        .level-button-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .level-button {
+            background-color: #B32134; /* Christmas Red */
+            color: #fcfcfc;
+            padding: 8px 0;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 3px #8b1928;
+            border: none;
+        }
+
+        .level-button:hover {
+            background-color: #c0392b;
+        }
+
+        .level-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px #8b1928;
+        }
+
+        /* Responsive font size for pieces */
+        @media (max-width: 400px) {
+            .gem {
+                font-size: 18px;
+            }
+            .info-bar {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 下雪特效容器 (Snow Effect Container) -->
+<div class="snow-container">
+    <div class="snowflake"></div>
+    <div class="snowflake"></div>
+    <div class="snowflake"></div>
+</div>
+
+<div class="game-container">
+    <h1 class="text-3xl font-extrabold text-[#c0392b] mb-4">
+        聖誕消消樂
+    </h1>
+    
+    <!-- 關卡選擇介面 -->
+    <div id="levelSelection" class="p-4">
+        <h2 class="text-xl font-bold mb-3 text-gray-700">選擇關卡</h2>
+        <div class="level-button-grid" id="levelButtons">
+            <!-- Level buttons injected by JS -->
+        </div>
+        <p class="text-sm text-gray-500 mt-4">目標分數: <span id="currentLevelTarget">0</span> | 步數: <span id="currentLevelMoves">0</span></p>
+    </div>
+
+    <!-- 遊戲介面 (隱藏直到選擇關卡) -->
+    <div id="gameUI" style="display: none;">
+        <!-- 遊戲資訊列 -->
+        <div class="info-bar">
+            <span class="text-left">關卡: <span id="levelDisplay">1</span></span>
+            <span class="text-right">目標: <span id="targetScoreDisplay">0</span></span>
+            <span class="text-left">分數: <span id="score">0</span></span>
+            <span class="text-right">剩餘步數: <span id="moves">20</span></span>
+        </div>
+
+        <!-- 訊息區 -->
+        <div id="message" class="message">開始挑戰！</div>
+
+        <!-- 遊戲網格 -->
+        <div id="gameGrid">
+            <!-- 遊戲圖案將由 JavaScript 注入 -->
+        </div>
+
+        <!-- 控制按鈕 -->
+        <button class="game-button" id="restartButton">
+            回到關卡選擇
+        </button>
+    </div>
+</div>
+
+<script>
+    // --- Configuration ---
+    const GRID_SIZE = 8;
+    const GEM_TYPES = ['🎁', '🎄', '🍬', '🔔', '⛄', '⭐']; // Christmas-themed Emojis
+    const GEM_WIDTH_PERCENT = 100 / GRID_SIZE;
+
+    // 10 個關卡的配置 (目標分數, 最大步數, 關卡名稱)
+    const LEVELS = [
+        { targetScore: 500, maxMoves: 25, title: "聖誕學徒" },
+        { targetScore: 800, maxMoves: 25, title: "槲寄生挑戰" },
+        { targetScore: 1200, maxMoves: 20, title: "雪花迷宮" },
+        { targetScore: 1600, maxMoves: 20, title: "馴鹿衝刺" },
+        { targetScore: 2000, maxMoves: 18, title: "薑餅人困境" },
+        { targetScore: 2500, maxMoves: 18, title: "閃耀之星" },
+        { targetScore: 3000, maxMoves: 15, title: "冰雪女王" },
+        { targetScore: 3500, maxMoves: 15, title: "聖誕老人任務" },
+        { targetScore: 4000, maxMoves: 12, title: "禮物大爆炸" },
+        { targetScore: 5000, maxMoves: 10, title: "終極聖誕" }
+    ];
+
+    // --- DOM Elements ---
+    const levelSelection = document.getElementById('levelSelection');
+    const gameUI = document.getElementById('gameUI');
+    const levelButtonsContainer = document.getElementById('levelButtons');
+    const currentLevelTargetElement = document.getElementById('currentLevelTarget');
+    const currentLevelMovesElement = document.getElementById('currentLevelMoves');
+
+    const gameGrid = document.getElementById('gameGrid');
+    const scoreElement = document.getElementById('score');
+    const movesElement = document.getElementById('moves');
+    const messageElement = document.getElementById('message');
+    const restartButton = document.getElementById('restartButton');
+    const levelDisplay = document.getElementById('levelDisplay');
+    const targetScoreDisplay = document.getElementById('targetScoreDisplay');
+
+
+    // --- Game State ---
+    let board = [];
+    let score = 0;
+    let moves = 0;
+    let currentLevelIndex = -1; // -1 means no level selected
+    let targetScore = 0;
+    let firstSelectedGem = null;
+    let isProcessing = false;
+
+
+    // --- Utility Functions ---
+
+    /**
+     * Get a random gem type.
+     * @returns {string} The emoji string.
+     */
+    function getRandomGem() {
+        return GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];
+    }
+
+    /**
+     * Convert grid coordinates (r, c) to pixel position (x, y) relative to the grid container.
+     * @param {number} r Row index.
+     * @param {number} c Column index.
+     * @returns {{left: string, top: string}} CSS position properties.
+     */
+    function getGemPosition(r, c) {
+        return {
+            left: `${c * GEM_WIDTH_PERCENT}%`,
+            top: `${r * GEM_WIDTH_PERCENT}%`,
+            width: `${GEM_WIDTH_PERCENT}%`,
+            height: `${GEM_WIDTH_PERCENT}%`
+        };
+    }
+    
+    /**
+     * Calculates the correct font size based on current grid dimensions.
+     * @returns {string} CSS font size string.
+     */
+    function getGemFontSize() {
+        // 確保 gameGrid 已經存在於 DOM 中
+        if (!gameGrid) return '20px'; 
+        
+        const gridRect = gameGrid.getBoundingClientRect();
+        const cellSize = gridRect.width / GRID_SIZE;
+        // 使用單元格大小的 50% 作為字體大小，以確保圖案能適應單元格且居中
+        return `${cellSize * 0.5}px`;
+    }
+
+
+    // --- Level UI Management ---
+
+    /**
+     * Populate the level selection buttons.
+     */
+    function setupLevelButtons() {
+        levelButtonsContainer.innerHTML = '';
+        LEVELS.forEach((level, index) => {
+            const button = document.createElement('button');
+            button.classList.add('level-button');
+            button.textContent = `Level ${index + 1}`;
+            button.dataset.index = index;
+            button.title = level.title;
+            
+            button.addEventListener('click', () => loadLevel(index));
+            
+            // Add hover/focus effect to show target details
+            button.addEventListener('mouseover', () => displayLevelDetails(index));
+            button.addEventListener('focus', () => displayLevelDetails(index));
+
+            levelButtonsContainer.appendChild(button);
+        });
+
+        // Display details for the first level initially
+        displayLevelDetails(0);
+    }
+
+    /**
+     * Display target details for a selected level on the level selection screen.
+     * @param {number} index Level index.
+     */
+    function displayLevelDetails(index) {
+        if (index >= 0 && index < LEVELS.length) {
+            const level = LEVELS[index];
+            currentLevelTargetElement.textContent = level.targetScore;
+            currentLevelMovesElement.textContent = level.maxMoves;
+        }
+    }
+
+    /**
+     * Load the specified level and start the game.
+     * @param {number} index Level index (0-9).
+     */
+    function loadLevel(index) {
+        currentLevelIndex = index;
+        const levelConfig = LEVELS[currentLevelIndex];
+        
+        score = 0;
+        moves = levelConfig.maxMoves;
+        targetScore = levelConfig.targetScore;
+        firstSelectedGem = null;
+        isProcessing = false;
+
+        // Update UI
+        scoreElement.textContent = score;
+        movesElement.textContent = moves;
+        levelDisplay.textContent = index + 1;
+        targetScoreDisplay.textContent = targetScore;
+        messageElement.textContent = `挑戰 ${levelConfig.title}！目標分數：${targetScore}`;
+        restartButton.textContent = '回到關卡選擇';
+        
+        // Switch views
+        levelSelection.style.display = 'none';
+        gameUI.style.display = 'block';
+
+        initializeBoard();
+        // Ensure initial board has no matches, checking the coordinates array length
+        while (findMatches().coordinates.length > 0) {
+            initializeBoard();
+        }
+        drawBoard();
+    }
+
+    /**
+     * Go back to the level selection screen.
+     */
+    function showLevelSelection() {
+        gameUI.style.display = 'none';
+        levelSelection.style.display = 'block';
+        currentLevelIndex = -1;
+    }
+
+
+    // --- Game Logic ---
+
+    /**
+     * Initialize the game board, ensuring no initial matches.
+     */
+    function initializeBoard() {
+        board = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+            board[r] = [];
+            for (let c = 0; c < GRID_SIZE; c++) {
+                let gem;
+                // Generate gem, avoiding immediate matches (Match-3 Rule)
+                do {
+                    gem = getRandomGem();
+                } while (
+                    (c >= 2 && board[r][c - 1]?.type === gem && board[r][c - 2]?.type === gem) || // Check horizontal
+                    (r >= 2 && board[r - 1][c]?.type === gem && board[r - 2][c]?.type === gem)    // Check vertical
+                );
+                
+                board[r][c] = {
+                    type: gem,
+                    element: null, // DOM element placeholder
+                };
+            }
+        }
+    }
+
+    /**
+     * Draw the current state of the board onto the DOM.
+     */
+    function drawBoard() {
+        gameGrid.innerHTML = ''; // Clear existing elements
+        const fontSize = getGemFontSize(); // 集中計算字體大小
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+            for (let c = 0; c < GRID_SIZE; c++) {
+                const gemData = board[r][c];
+                const gemEl = document.createElement('div');
+                gemEl.classList.add('gem');
+                gemEl.textContent = gemData.type;
+                gemEl.dataset.r = r;
+                gemEl.dataset.c = c;
+                
+                // 使用計算後的字體大小
+                gemEl.style.fontSize = fontSize;
+                
+                const { left, top, width, height } = getGemPosition(r, c);
+                gemEl.style.left = left;
+                gemEl.style.top = top;
+                gemEl.style.width = width;
+                gemEl.style.height = height;
+
+                gemEl.addEventListener('click', handleGemClick);
+
+                gemData.element = gemEl;
+                gameGrid.appendChild(gemEl);
+            }
+        }
+        handleResize(); // 確保初次繪製後尺寸正確
+    }
+
+    /**
+     * Handle user click on a gem.
+     * @param {Event} e The click event.
+     */
+    function handleGemClick(e) {
+        if (isProcessing || moves <= 0) return;
+        
+        const clickedEl = e.target;
+        const r = parseInt(clickedEl.dataset.r);
+        const c = parseInt(clickedEl.dataset.c);
+        
+        // 1. First click: Select the gem
+        if (firstSelectedGem === null) {
+            firstSelectedGem = { r, c, element: clickedEl };
+            clickedEl.classList.add('selected');
+        } 
+        // 2. Second click: Swap attempt
+        else {
+            const r1 = firstSelectedGem.r;
+            const c1 = firstSelectedGem.c;
+            const clickedElIsSame = (r === r1 && c === c1);
+
+            // Deselect if clicking the same gem
+            if (clickedElIsSame) {
+                firstSelectedGem.element.classList.remove('selected');
+                firstSelectedGem = null;
+                return;
+            }
+
+            // Check if adjacent (one step away horizontally or vertically)
+            const isAdjacent = (Math.abs(r - r1) + Math.abs(c - c1) === 1);
+
+            if (isAdjacent) {
+                // Perform the swap and check for matches
+                isProcessing = true;
+                swapGems(r, c, r1, c1, true); // Swapping
+            } else {
+                // Not adjacent, select the new gem
+                firstSelectedGem.element.classList.remove('selected');
+                firstSelectedGem = { r, c, element: clickedEl };
+                clickedEl.classList.add('selected');
+            }
+        }
+    }
+
+    /**
+     * Visually and logically swap two gems.
+     * @param {number} r1 Row of the first gem.
+     * @param {number} c1 Column of the first gem.
+     * @param {number} r2 Row of the second gem.
+     * @param {number} c2 Column of the second gem.
+     * @param {boolean} isUserSwap Flag to check matches after swap and deduct move.
+     */
+    function swapGems(r1, c1, r2, c2, isUserSwap) {
+        const gem1Data = board[r1][c1];
+        const gem2Data = board[r2][c2];
+
+        const gem1El = gem1Data.element;
+        const gem2El = gem2Data.element;
+
+        // Visual Swap: Move the elements to their new positions
+        const pos1 = getGemPosition(r1, c1);
+        const pos2 = getGemPosition(r2, c2);
+
+        // Apply transition effects for smooth swap
+        gem1El.style.transition = 'left 0.2s, top 0.2s';
+        gem2El.style.transition = 'left 0.2s, top 0.2s';
+
+        // Swap visual positions
+        gem1El.style.left = pos2.left;
+        gem1El.style.top = pos2.top;
+        gem2El.style.left = pos1.left;
+        gem2El.style.top = pos1.top;
+
+        // Logical Swap: Update data and element references after the visual swap is complete
+        setTimeout(() => {
+            // Remove transitions for static positions
+            gem1El.style.transition = '';
+            gem2El.style.transition = '';
+
+            // Update DOM data attributes
+            gem1El.dataset.r = r2;
+            gem1El.dataset.c = c2;
+            gem2El.dataset.r = r1;
+            gem2El.dataset.c = c1;
+
+            // Update board data
+            board[r1][c1] = gem2Data;
+            board[r2][c2] = gem1Data;
+            board[r1][c1].element = gem2El;
+            board[r2][c2].element = gem1El;
+
+            // If it was a user-initiated swap, check for matches
+            if (isUserSwap) {
+                firstSelectedGem.element.classList.remove('selected');
+                firstSelectedGem = null;
+                checkAfterSwap(r1, c1, r2, c2);
+            }
+            
+        }, 200); // Wait for transition duration
+    }
+
+    /**
+     * Check for matches after a user-initiated swap.
+     * @param {number} r1 Row of the first swapped gem.
+     * @param {number} c1 Column of the first swapped gem.
+     * @param {number} r2 Row of the second swapped gem.
+     * @param {number} c2 Column of the second swapped gem.
+     */
+    function checkAfterSwap(r1, c1, r2, c2) {
+        // 使用 findMatches 獲取匹配的座標和計算後的獎勵分數
+        const { coordinates, bonusScore } = findMatches();
+
+        if (coordinates.length > 0) {
+            // Match found, deduct move, clear and refill
+            if (moves > 0) {
+                moves--;
+                movesElement.textContent = moves;
+            }
+            processMatches({ coordinates, bonusScore });
+        } else {
+            // No match, swap back immediately
+            messageElement.textContent = '沒有配對成功，交換回來！';
+            swapGems(r1, c1, r2, c2, false); // Swap back
+            setTimeout(() => {
+                messageElement.textContent = '';
+                isProcessing = false;
+                checkWinCondition(); // Check for game over if moves hit 0 during swap back
+            }, 500); // Allow swap-back animation to finish
+        }
+
+        if (moves === 0 && coordinates.length === 0) {
+            checkWinCondition();
+        }
+    }
+
+    /**
+     * Find all matches (3+ consecutive same gems) on the board and calculate the bonus score.
+     * @returns {{coordinates: Array<object>, bonusScore: number}} List of unique matched coordinates and the total score for this round.
+     */
+    function findMatches() {
+        const matchedCoords = new Set(); // 儲存所有匹配的獨特座標
+        let calculatedBonusScore = 0;
+        
+        // 內部輔助函數：檢查一條線上的連續圖案
+        const checkLine = (r, c, dr, dc) => {
+            const line = [];
+            let r_curr = r;
+            let c_curr = c;
+            const startType = board[r_curr]?.[c_curr]?.type;
+
+            if (!startType) return;
+
+            // 找到整條線的長度
+            while (r_curr < GRID_SIZE && c_curr < GRID_SIZE && r_curr >= 0 && c_curr >= 0 && board[r_curr]?.[c_curr]?.type === startType) {
+                line.push({ r: r_curr, c: c_curr });
+                r_curr += dr;
+                c_curr += dc;
+            }
+
+            if (line.length >= 3) {
+                const length = line.length;
+                
+                // 基礎分數: 每個圖案 10 分
+                let lineScore = length * 10;
+                let bonus = 0;
+                
+                // 連線 4 個或更多圖案時給予額外獎勵
+                if (length >= 4) {
+                    // 每多連線一個（超過 3），額外加 50 分
+                    bonus = (length - 3) * 50; 
+                    lineScore += bonus;
+                }
+                
+                calculatedBonusScore += lineScore;
+
+                // 將座標加入主集合中
+                line.forEach(coord => matchedCoords.add(`${coord.r},${coord.c}`));
+            }
+        };
+
+        // 1. 檢查水平連線
+        for (let r = 0; r < GRID_SIZE; r++) {
+            for (let c = 0; c < GRID_SIZE; c++) {
+                // 確保從連線的起點開始檢查，且不重複檢查
+                if (c < GRID_SIZE - 2 && board[r][c]?.type === board[r][c + 1]?.type && board[r][c]?.type === board[r][c + 2]?.type) {
+                    if (!matchedCoords.has(`${r},${c}`)) { // 避免重新處理已經記錄的起點
+                         checkLine(r, c, 0, 1); // 向右檢查 (dr=0, dc=1)
+                    }
+                }
+            }
+        }
+        
+        // 2. 檢查垂直連線
+        for (let c = 0; c < GRID_SIZE; c++) {
+            for (let r = 0; r < GRID_SIZE; r++) {
+                 // 確保從連線的起點開始檢查，且不重複檢查
+                if (r < GRID_SIZE - 2 && board[r][c]?.type === board[r + 1][c]?.type && board[r][c]?.type === board[r + 2][c]?.type) {
+                    if (!matchedCoords.has(`${r},${c}`)) { // 避免重新處理已經記錄的起點
+                        checkLine(r, c, 1, 0); // 向下檢查 (dr=1, dc=0)
+                    }
+                }
+            }
+        }
+        
+        // 將 Set of strings 轉換回 Array of {r, c} objects
+        const coordinates = Array.from(matchedCoords).map(coord => {
+            const [r, c] = coord.split(',').map(Number);
+            return { r, c };
+        });
+        
+        // 返回所有獨特匹配的座標和總分數
+        return { coordinates, bonusScore: calculatedBonusScore };
+    }
+
+    /**
+     * Process the found matches: clear, drop, refill, and repeat until no matches.
+     * @param {{coordinates: Array<object>, bonusScore: number}} matchResult 匹配座標列表和總分數
+     */
+    function processMatches({ coordinates: matches, bonusScore }) {
+        if (matches.length === 0) {
+            isProcessing = false;
+            
+            // Check win/loss condition
+            checkWinCondition(); 
+
+            // Check for possible moves only if the game is still active
+            if (moves > 0 && !hasPossibleMoves()) {
+                messageElement.textContent = '沒有可用的交換了！重新洗牌。';
+                setTimeout(shuffleBoard, 1000);
+            }
+            return;
+        }
+
+        // 1. Clear matches and update score
+        score += bonusScore; // 使用計算後的獎勵分數
+        scoreElement.textContent = score;
+        
+        // 顯示獎勵訊息
+        if (matches.length > 3) {
+             messageElement.textContent = `超棒！消除了 ${matches.length} 個圖案！獲得獎勵總分 ${bonusScore}！`;
+        } else {
+             messageElement.textContent = `消除了 ${matches.length} 個圖案！獲得 ${bonusScore} 分！`;
+        }
+
+
+        matches.forEach(({ r, c }) => {
+            const gemData = board[r][c];
+            if (gemData && gemData.element) {
+                // Animate disappearance
+                gemData.element.style.transition = 'all 0.2s ease-out';
+                gemData.element.style.transform = 'scale(0.1)';
+                gemData.element.style.opacity = '0';
+                
+                // Mark as empty
+                board[r][c] = null;
+            }
+        });
+
+        // 2. Gravity and Refill after a short delay for visual effect
+        setTimeout(() => {
+            applyGravity();
+            
+            // Wait for gravity animation, then refill
+            setTimeout(() => {
+                refillBoard();
+                
+                // Check for new chain reactions after refill
+                setTimeout(() => {
+                    // 遞歸呼叫時，使用 findMatches() 獲取新的匹配結果
+                    processMatches(findMatches()); 
+                }, 100); // Shorter delay for subsequent match checks
+            }, 300); // Wait for drop animation
+        }, 200); // Wait for clear animation
+    }
+
+    /**
+     * Apply gravity: shift remaining gems down to fill empty spaces.
+     */
+    function applyGravity() {
+        for (let c = 0; c < GRID_SIZE; c++) {
+            let emptySpaces = 0;
+            for (let r = GRID_SIZE - 1; r >= 0; r--) {
+                if (board[r][c] === null) {
+                    emptySpaces++;
+                } else if (emptySpaces > 0) {
+                    // Shift gem down by the number of empty spaces
+                    const gemData = board[r][c];
+                    const newR = r + emptySpaces;
+                    
+                    // Update board data
+                    board[newR][c] = gemData;
+                    board[r][c] = null;
+
+                    // Update visual position (with transition)
+                    const { top } = getGemPosition(newR, c);
+                    gemData.element.style.transition = 'top 0.3s ease-in';
+                    gemData.element.style.top = top;
+                    gemData.element.dataset.r = newR;
+                }
+            }
+        }
+    }
+
+    /**
+     * Refill the board with new gems at the top.
+     */
+    function refillBoard() {
+        const fontSize = getGemFontSize(); // 集中計算字體大小
+
+        for (let c = 0; c < GRID_SIZE; c++) {
+            for (let r = 0; r < GRID_SIZE; r++) {
+                if (board[r][c] === null) {
+                    // Create new gem data
+                    const newGemData = {
+                        type: getRandomGem(),
+                        element: null,
+                    };
+
+                    // Create and style DOM element
+                    const gemEl = document.createElement('div');
+                    gemEl.classList.add('gem');
+                    gemEl.textContent = newGemData.type;
+                    gemEl.dataset.r = r;
+                    gemEl.dataset.c = c;
+                    
+                    // 使用計算後的字體大小
+                    gemEl.style.fontSize = fontSize; 
+
+                    const { left, width, height } = getGemPosition(r, c);
+                    gemEl.style.left = left;
+                    gemEl.style.width = width;
+                    gemEl.style.height = height;
+
+                    // Start visual position above the grid for the drop effect
+                    gemEl.style.top = `${-GEM_WIDTH_PERCENT}%`; 
+                    gemEl.style.opacity = '1';
+                    gemEl.style.transform = 'scale(1)';
+
+                    gemEl.addEventListener('click', handleGemClick);
+                    
+                    // Update board data
+                    board[r][c] = newGemData;
+                    newGemData.element = gemEl;
+                    gameGrid.appendChild(gemEl);
+
+                    // Apply drop animation
+                    setTimeout(() => {
+                        const { top } = getGemPosition(r, c);
+                        gemEl.style.transition = 'top 0.3s ease-in';
+                        gemEl.style.top = top;
+                    }, 10);
+                }
+            }
+        }
+    }
+    
+    /**
+     * Check if there is at least one valid move available (can create a match).
+     * This is a simplified check for a basic game.
+     * @returns {boolean} True if a move is possible.
+     */
+    function hasPossibleMoves() {
+        // Simple placeholder: For a real match-3, this would check for potential swaps
+        return true; 
+    }
+    
+    /**
+     * Shuffle the board if no moves are possible (for a better user experience).
+     */
+    function shuffleBoard() {
+        messageElement.textContent = '沒有可用的交換了！重新洗牌中...';
+        
+        // Remove old elements first
+        gameGrid.innerHTML = '';
+
+        initializeBoard();
+        // Ensure the new board does not have immediate matches
+        while (findMatches().coordinates.length > 0) {
+            initializeBoard();
+        }
+        drawBoard();
+
+        setTimeout(() => {
+            messageElement.textContent = '新的佈局已準備就緒！';
+            isProcessing = false;
+            checkWinCondition(); // Check again if moves ran out during processing
+        }, 800);
+    }
+
+
+    // --- Game Control ---
+
+    /**
+     * Check the win/loss condition based on score and remaining moves.
+     */
+    function checkWinCondition() {
+        if (score >= targetScore) {
+            // Player won!
+            endGame(true);
+        } else if (moves <= 0) {
+            // Player lost (ran out of moves before reaching target)
+            endGame(false);
+        }
+    }
+
+    /**
+     * End the game and display result.
+     * @param {boolean} won True if the player won the level.
+     */
+    function endGame(won) {
+        isProcessing = true;
+        if (won) {
+            const nextLevelIndex = currentLevelIndex + 1;
+            if (nextLevelIndex < LEVELS.length) {
+                messageElement.textContent = `關卡 ${currentLevelIndex + 1} 挑戰成功！🎉 點擊繼續挑戰下一關。`;
+                restartButton.textContent = '挑戰下一關';
+                // The restart button will load the next level, but we keep the current index state for score display
+                restartButton.removeEventListener('click', showLevelSelection);
+                restartButton.addEventListener('click', () => loadLevel(nextLevelIndex), { once: true });
+            } else {
+                messageElement.textContent = `恭喜！您完成了所有聖誕關卡！總分 ${score}！`;
+                restartButton.textContent = '回到關卡選擇';
+                restartButton.removeEventListener('click', showLevelSelection);
+                restartButton.addEventListener('click', showLevelSelection, { once: true });
+            }
+        } else {
+            messageElement.textContent = `遊戲結束！未能達到目標 ${targetScore}。分數 ${score}。`;
+            restartButton.textContent = '再試一次';
+            restartButton.removeEventListener('click', showLevelSelection);
+            restartButton.addEventListener('click', () => loadLevel(currentLevelIndex), { once: true });
+        }
+    }
+
+    // --- Initialization ---
+
+    /**
+     * Initial setup for responsive gem sizing and button listeners.
+     */
+    function handleResize() {
+        const fontSize = getGemFontSize();
+        document.querySelectorAll('.gem').forEach(el => {
+            el.style.fontSize = fontSize;
+        });
+    }
+
+    window.addEventListener('resize', handleResize);
+
+    // Initial button setup
+    function initialSetup() {
+        setupLevelButtons();
+        // Set up the default restart action to go to level selection
+        restartButton.addEventListener('click', showLevelSelection);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initialSetup();
+        handleResize(); // Initial resize to set font sizes
+        messageElement.textContent = '請從上方選擇一個關卡來開始遊戲！';
+    });
+</script>
+
+</body>
+</html>
